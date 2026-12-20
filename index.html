@@ -1,0 +1,651 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Калькулятор-Страж WB (Read-Only) — Демо ООО «СиноБелАр»</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            overflow-x: hidden;
+        }
+        /* Классический фон Telegram Light Theme */
+        .tg-wallpaper {
+            background-color: #d6e4d3;
+            background-image:
+                radial-gradient(circle at 20% 25%, rgba(255, 255, 255, 0.45) 0%, transparent 45%),
+                radial-gradient(circle at 80% 75%, rgba(167, 207, 179, 0.55) 0%, transparent 50%),
+                radial-gradient(#94b89e 0.75px, transparent 0.75px);
+            background-size: 100% 100%, 100% 100%, 18px 18px;
+        }
+        /* Скроллбар чата */
+        .tg-scroll::-webkit-scrollbar {
+            width: 5px;
+        }
+        .tg-scroll::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        .tg-scroll::-webkit-scrollbar-thumb {
+            background: rgba(15, 23, 42, 0.18);
+            border-radius: 999px;
+        }
+        /* Анимация появления сообщений */
+        @keyframes msgPop {
+            from {
+                opacity: 0;
+                transform: translateY(8px) scale(0.98);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .msg-animate {
+            animation: msgPop 0.22s ease-out forwards;
+        }
+        /* Анимация тревоги на корпусе смартфона */
+        @keyframes alertShake {
+            0%, 100% { transform: translateX(0); }
+            15%, 45%, 75% { transform: translateX(-4px); }
+            30%, 60%, 90% { transform: translateX(4px); }
+        }
+        .phone-alert {
+            animation: alertShake 0.45s ease-in-out;
+            box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.35), 0 25px 50px -12px rgba(0, 0, 0, 0.25) !important;
+        }
+        /* Точки анимации "печатает..." */
+        @keyframes blinkDot {
+            0%, 80%, 100% { opacity: 0.2; }
+            40% { opacity: 1; }
+        }
+        .typing-dot:nth-child(1) { animation: blinkDot 1.2s infinite 0s; }
+        .typing-dot:nth-child(2) { animation: blinkDot 1.2s infinite 0.2s; }
+        .typing-dot:nth-child(3) { animation: blinkDot 1.2s infinite 0.4s; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- ==================== ВЕРХНЯЯ ПАНЕЛЬ ДЕМО ==================== -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-xl bg-sky-600 text-white flex items-center justify-center shadow-sm font-bold text-lg">
+                    🛡
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h1 class="text-sm sm:text-base font-extrabold text-slate-900 tracking-tight">
+                            Калькулятор-Страж WB • ООО «СиноБелАр»
+                        </h1>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                            🔒 Только на чтение • Read-Only API
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500">Интерактивное демо работы Telegram-контролёра на реальных 9 артикулах</p>
+                </div>
+            </div>
+
+            <!-- Переключатель звука -->
+            <button id="sound-toggle" onclick="toggleSound()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 transition-colors">
+                <span id="sound-icon">🔔</span>
+                <span id="sound-label">Звук: Вкл</span>
+            </button>
+        </div>
+
+        <!-- Мобильные вкладки (только < lg) -->
+        <div class="lg:hidden border-t border-slate-200 bg-slate-50 px-4 py-2 grid grid-cols-2 gap-2">
+            <button id="tab-chat" onclick="switchMobileTab('chat')" class="py-2 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-sm transition-all">
+                💬 Чат Telegram
+            </button>
+            <button id="tab-panel" onclick="switchMobileTab('panel')" class="py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 transition-all">
+                ⚙️ Тест-панель WB
+            </button>
+        </div>
+    </header>
+
+    <!-- ==================== ОСНОВНАЯ РАБОЧАЯ ОБЛАСТЬ ==================== -->
+    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 lg:py-7 grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+        <!-- ЛЕВАЯ КОЛОНКА: СИМУЛЯТОР СМАРТФОНА С TELEGRAM -->
+        <section id="col-chat" class="lg:col-span-5 xl:col-span-5 flex justify-center">
+            <div id="phone-frame" class="w-full max-w-[430px] bg-slate-900 rounded-[2.4rem] p-2.5 shadow-2xl border border-slate-800 transition-shadow duration-300">
+                <!-- Экран смартфона -->
+                <div class="bg-white rounded-[1.9rem] overflow-hidden flex flex-col h-[720px] sm:h-[760px] relative">
+
+                    <!-- Статус-бар телефона -->
+                    <div class="bg-[#517da2] text-white/90 text-[11px] font-medium px-5 pt-2 pb-1 flex items-center justify-between select-none">
+                        <span id="phone-clock">21:00</span>
+                        <div class="w-20 h-3.5 bg-slate-900/30 rounded-full"></div>
+                        <div class="flex items-center gap-1.5">
+                            <span>LTE</span>
+                            <span>🔋 94%</span>
+                        </div>
+                    </div>
+
+                    <!-- Шапка Telegram -->
+                    <div class="bg-[#517da2] text-white px-3.5 py-2.5 flex items-center justify-between shadow-sm z-10">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <div class="w-10 h-10 rounded-full bg-gradient-to-br from-sky-300 to-emerald-400 flex items-center justify-center text-slate-900 font-bold text-lg shadow-inner shrink-0">
+                                🛡
+                            </div>
+                            <div class="min-w-0">
+                                <div class="font-bold text-sm leading-tight truncate">🛡 СиноБелАр • Страж WB</div>
+                                <div id="bot-status" class="text-[11px] text-sky-100 truncate">бот • Только чтение (Read-Only)</div>
+                            </div>
+                        </div>
+                        <button onclick="clearChat()" title="Очистить историю демо" class="p-1.5 rounded-lg hover:bg-white/10 text-white/80 hover:text-white text-xs transition-colors">
+                            Очистить
+                        </button>
+                    </div>
+
+                    <!-- Лента сообщений -->
+                    <div id="chat-messages" class="flex-1 tg-wallpaper tg-scroll overflow-y-auto p-3 space-y-2.5">
+                        <!-- Сообщения добавляются через JS -->
+                    </div>
+
+                    <!-- Индикатор "печатает..." -->
+                    <div id="typing-bar" class="hidden tg-wallpaper px-3 pb-2">
+                        <div class="inline-flex items-center gap-1.5 bg-white/95 text-slate-600 text-xs px-3 py-1.5 rounded-2xl rounded-bl-sm shadow-sm">
+                            <span>печатает</span>
+                            <span class="inline-flex gap-0.5 font-bold">
+                                <span class="typing-dot">.</span>
+                                <span class="typing-dot">.</span>
+                                <span class="typing-dot">.</span>
+                            </span>
+                        </div>
+                    </div>
+
+                    <!-- Клавиатура быстрых команд Telegram -->
+                    <div class="bg-[#f0f2f5] border-t border-slate-200 p-2.5 space-y-2">
+                        <div class="text-[10px] text-slate-400 text-center font-medium uppercase tracking-wider">
+                            Нажмите команду для проверки
+                        </div>
+                        <div class="grid grid-cols-2 gap-1.5">
+                            <button onclick="runCommand('/today')" class="py-2.5 px-2 rounded-xl bg-white hover:bg-sky-50 active:scale-[0.98] border border-slate-200/90 text-xs font-semibold text-slate-800 shadow-xs transition-all text-center">
+                                📊 /today — Итог за день
+                            </button>
+                            <button onclick="runCommand('/week')" class="py-2.5 px-2 rounded-xl bg-white hover:bg-sky-50 active:scale-[0.98] border border-slate-200/90 text-xs font-semibold text-slate-800 shadow-xs transition-all text-center">
+                                📅 /week — Сводка 7 дней
+                            </button>
+                            <button onclick="runCommand('/prices')" class="py-2.5 px-2 rounded-xl bg-white hover:bg-sky-50 active:scale-[0.98] border border-slate-200/90 text-xs font-semibold text-slate-800 shadow-xs transition-all text-center">
+                                🏷 /prices — Проверка цен
+                            </button>
+                            <button onclick="runCommand('/promos')" class="py-2.5 px-2 rounded-xl bg-white hover:bg-rose-50 active:scale-[0.98] border border-slate-200/90 text-xs font-semibold text-slate-800 shadow-xs transition-all text-center">
+                                🚨 /promos — Автоакции
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ПРАВАЯ КОЛОНКА: СИМУЛЯТОР КАБИНЕТА WB -->
+        <section id="col-panel" class="hidden lg:block lg:col-span-7 xl:col-span-7 space-y-5">
+
+            <!-- Блок: Как это работает (3 бейджа) -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <div class="flex items-center justify-between gap-2">
+                    <h2 class="text-base font-extrabold text-slate-900">Симулятор кабинета WB (демо для Виталия)</h2>
+                    <span class="text-xs font-medium text-slate-500">9 реальных SKU • BYN</span>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <div class="rounded-xl bg-emerald-50/80 border border-emerald-200/80 p-3">
+                        <div class="text-xs font-bold text-emerald-900">🔒 Только чтение</div>
+                        <p class="text-[11px] text-emerald-800/90 mt-1 leading-snug">Токен Read-Only физически не может менять цены или ломать карточки.</p>
+                    </div>
+                    <div class="rounded-xl bg-sky-50/80 border border-sky-200/80 p-3">
+                        <div class="text-xs font-bold text-sky-900">🧮 Авто-калькулятор</div>
+                        <p class="text-[11px] text-sky-800/90 mt-1 leading-snug">Сам вычитает себестоимость, логистику, возвраты, УСН 6% и упаковку.</p>
+                    </div>
+                    <div class="rounded-xl bg-amber-50/80 border border-amber-200/80 p-3">
+                        <div class="text-xs font-bold text-amber-900">🚨 Сигнализация</div>
+                        <p class="text-[11px] text-amber-800/90 mt-1 leading-snug">За 10 дней предупреждает, если автоакция WB тянет товар в минус.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Блок: Главный тест-сценарий (Симуляция слива в автоакции) -->
+            <div class="bg-gradient-to-br from-rose-50 via-white to-amber-50 rounded-2xl border border-rose-200 p-5 shadow-sm space-y-3">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-rose-950">Тест: что будет, если WB уронит цены в автоакции?</h3>
+                        <p class="text-xs text-slate-600 mt-0.5">
+                            Нажмите кнопку — мы опустим Алюминиевый диффузор до <strong>33.00 Br</strong> и Масло до <strong>9.80 Br</strong>, а бот мгновенно пришлет тревогу в Telegram.
+                        </p>
+                    </div>
+                </div>
+                <div class="flex flex-wrap gap-2.5 pt-1">
+                    <button onclick="simulatePromoDrop()" class="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-md shadow-rose-500/20 transition-all">
+                        🔥 Смоделировать слив цены в автоакции
+                    </button>
+                    <button onclick="resetPrices()" class="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-xs sm:text-sm transition-all">
+                        🔄 Сбросить цены к исходным
+                    </button>
+                </div>
+            </div>
+
+            <!-- Блок: Ручная настройка цен 3 главных диффузоров -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-extrabold text-slate-900">Ручная проверка цен 3 главных диффузоров</h3>
+                        <p class="text-xs text-slate-500">Подвигайте ползунок и нажмите «Проверить цены» — бот сразу пересчитает статус в чате</p>
+                    </div>
+                    <button onclick="checkPricesFromPanel()" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 active:scale-[0.98] text-white text-xs font-bold shadow-sm transition-all">
+                        🏷 Проверить цены в чате
+                    </button>
+                </div>
+
+                <div id="diffuser-controls" class="space-y-3.5">
+                    <!-- Рендерится через JS -->
+                </div>
+            </div>
+
+            <!-- Блок: Справочник всех 9 товаров -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-3">
+                <h3 class="text-sm font-extrabold text-slate-900">База 9 товаров в контролёре (products.json)</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse text-xs">
+                        <thead>
+                            <tr class="border-b border-slate-200 text-slate-500">
+                                <th class="py-2 pr-2 font-semibold">Товар / Артикул WB</th>
+                                <th class="py-2 px-2 font-semibold text-right">Цена сейчас</th>
+                                <th class="py-2 px-2 font-semibold text-right">Мин. порог</th>
+                                <th class="py-2 pl-2 font-semibold text-right">Статус</th>
+                            </tr>
+                        </thead>
+                        <tbody id="products-table-body" class="divide-y divide-slate-100">
+                            <!-- Рендерится через JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+    </main>
+
+    <script>
+        // ==================== ИСХОДНЫЕ ДАННЫЕ 9 ТОВАРОВ ООО «СиноБелАр» ====================
+        const INITIAL_PRODUCTS = [
+            { nm_id: 2346030836, vendor: '23m93xli', name: 'Диффузор Алюминий (аккум.)', price: 45.90, min_price: 36.00, cogs: 14.00, logistics: 6.50, discount: 46, isDiffuser: true, minSlider: 25, maxSlider: 55 },
+            { nm_id: 2346644267, vendor: '54hvrlzq', name: 'Диффузор Пластик (аккум.)',  price: 38.50, min_price: 31.00, cogs: 11.50, logistics: 6.00, discount: 48, isDiffuser: true, minSlider: 22, maxSlider: 48 },
+            { nm_id: 2363905493, vendor: '27uddf92', name: 'Диффузор Проводной (USB)',   price: 32.19, min_price: 29.00, cogs: 5.80,  logistics: 6.50, discount: 13, isDiffuser: true, minSlider: 20, maxSlider: 42 },
+            { nm_id: 2355940130, vendor: '3im37z3a', name: 'Масло 50 мл (3im37z3a)',     price: 11.90, min_price: 11.50, cogs: 3.00,  logistics: 4.20, discount: 66, isDiffuser: false },
+            { nm_id: 2354532084, vendor: '131txbty', name: 'Масло 50 мл (131txbty)',     price: 11.90, min_price: 11.50, cogs: 3.00,  logistics: 4.20, discount: 66, isDiffuser: false },
+            { nm_id: 2354517788, vendor: '6frle7fq', name: 'Масло 50 мл (6frle7fq)',     price: 11.90, min_price: 11.50, cogs: 3.00,  logistics: 4.20, discount: 66, isDiffuser: false },
+            { nm_id: 2353999391, vendor: '2t92ed9i', name: 'Масло 50 мл (2t92ed9i)',     price: 11.90, min_price: 11.50, cogs: 3.00,  logistics: 4.20, discount: 66, isDiffuser: false },
+            { nm_id: 2354479573, vendor: '33jjyz3a', name: 'Масло 50 мл (33jjyz3a)',     price: 11.90, min_price: 11.50, cogs: 3.00,  logistics: 4.20, discount: 66, isDiffuser: false },
+            { nm_id: 2355895214, vendor: '1unuw2na', name: 'Масло 50 мл (1unuw2na)',     price: 12.95, min_price: 11.50, cogs: 3.00,  logistics: 4.20, discount: 63, isDiffuser: false }
+        ];
+
+        let products = INITIAL_PRODUCTS.map(p => ({ ...p }));
+        let soundEnabled = true;
+        let isTyping = false;
+
+        // ==================== ЗВУКОВОЙ СИГНАЛ (WEB AUDIO API) ====================
+        function playChime(isAlert = false) {
+            if (!soundEnabled) return;
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                const ctx = new AudioCtx();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+
+                if (isAlert) {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(660, ctx.currentTime);
+                    osc.frequency.setValueAtTime(880, ctx.currentTime + 0.12);
+                    gain.gain.setValueAtTime(0.12, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.35);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.35);
+                } else {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(587.33, ctx.currentTime);
+                    osc.frequency.exponentialRampToValueAtTime(880, ctx.currentTime + 0.08);
+                    gain.gain.setValueAtTime(0.07, ctx.currentTime);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
+                    osc.start();
+                    osc.stop(ctx.currentTime + 0.18);
+                }
+            } catch (e) {
+                // Игнорируем ограничения автовоспроизведения браузера
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('sound-icon').textContent = soundEnabled ? '🔔' : '🔕';
+            document.getElementById('sound-label').textContent = soundEnabled ? 'Звук: Вкл' : 'Звук: Выкл';
+        }
+
+        // ==================== МОБИЛЬНЫЕ ВКЛАДКИ ====================
+        function switchMobileTab(tab) {
+            const colChat = document.getElementById('col-chat');
+            const colPanel = document.getElementById('col-panel');
+            const tabChat = document.getElementById('tab-chat');
+            const tabPanel = document.getElementById('tab-panel');
+
+            if (tab === 'chat') {
+                colChat.classList.remove('hidden');
+                colPanel.classList.add('hidden');
+                tabChat.className = 'py-2 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-sm transition-all';
+                tabPanel.className = 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 transition-all';
+            } else {
+                colChat.classList.add('hidden');
+                colPanel.classList.remove('hidden');
+                tabPanel.className = 'py-2 rounded-xl text-xs font-bold bg-sky-600 text-white shadow-sm transition-all';
+                tabChat.className = 'py-2 rounded-xl text-xs font-bold bg-white text-slate-700 border border-slate-200 transition-all';
+            }
+        }
+
+        // ==================== РАБОТА С ЧАТОМ TELEGRAM ====================
+        function getTimeNow() {
+            const d = new Date();
+            return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        function appendMessage(htmlContent, isUser = false, isAlert = false) {
+            const container = document.getElementById('chat-messages');
+            const wrapper = document.createElement('div');
+            wrapper.className = `flex ${isUser ? 'justify-end' : 'justify-start'} msg-animate`;
+
+            const timeStr = getTimeNow();
+            const bubbleClass = isUser
+                ? 'bg-[#effdde] text-slate-900 rounded-2xl rounded-br-sm'
+                : isAlert
+                    ? 'bg-rose-50 border-2 border-rose-400 text-slate-900 rounded-2xl rounded-bl-sm'
+                    : 'bg-white text-slate-900 rounded-2xl rounded-bl-sm';
+
+            const checks = isUser ? '<span class="text-emerald-600 ml-1">✓✓</span>' : '';
+
+            wrapper.innerHTML = `
+                <div class="max-w-[90%] px-3 py-2 shadow-sm text-[12.5px] leading-[1.45] ${bubbleClass}">
+                    <div class="whitespace-pre-line break-words">${htmlContent}</div>
+                    <div class="text-[10px] text-slate-400 text-right mt-1 select-none">${timeStr}${checks}</div>
+                </div>
+            `;
+            container.appendChild(wrapper);
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function setTyping(active) {
+            isTyping = active;
+            const bar = document.getElementById('typing-bar');
+            const status = document.getElementById('bot-status');
+            if (active) {
+                bar.classList.remove('hidden');
+                status.textContent = 'печатает...';
+            } else {
+                bar.classList.add('hidden');
+                status.textContent = 'бот • Только чтение (Read-Only)';
+            }
+            const container = document.getElementById('chat-messages');
+            container.scrollTop = container.scrollHeight;
+        }
+
+        function clearChat() {
+            document.getElementById('chat-messages').innerHTML = '';
+            showWelcome();
+        }
+
+        function showWelcome() {
+            appendMessage(
+                `<b>🛡 WB Бот-Контролёр ООО «СиноБелАр»</b>\n` +
+                `Режим: <b>Только чтение (Read-Only API)</b> — ничего не меняет в кабинете.\n\n` +
+                `Нажмите любую кнопку внизу, чтобы увидеть вечерний отчет, сводку за 7 дней, проверку всех 9 цен или тревогу по автоакциям.`
+            );
+        }
+
+        // ==================== ГЕНЕРАТОРЫ ОТЧЕТОВ БОТА ====================
+        function getLiveAlerts() {
+            return products.filter(p => p.price < p.min_price);
+        }
+
+        function buildTodayReport() {
+            const alerts = getLiveAlerts();
+            let alertBlock = alerts.length === 0
+                ? `✅ <b>Контроль цен:</b> все 9 товаров выше минимального порога.`
+                : `🚨 <b>ВНИМАНИЕ! На витрине ${alerts.length} поз. ниже порога:</b>\n` +
+                  alerts.map(a => `🔴 ${a.name}: <b>${a.price.toFixed(2)} Br</b> (порог ${a.min_price.toFixed(2)} Br)`).join('\n');
+
+            return (
+                `<b>📊 Вечерний контроль WB (20.12.2026)</b>\n\n` +
+                `📦 Заказы: <b>4</b> (отмены: <b>1</b>)\n` +
+                `💳 Выкупы: <b>3</b> (возвраты: <b>0</b>)\n\n` +
+                `💰 Выручка: <b>103.70 Br</b>\n` +
+                `🏦 К перечислению WB: <b>79.85 Br</b>\n` +
+                `📉 Себестоимость: -28.50 Br\n` +
+                `🚚 Логистика и отмена (расч.): -29.20 Br\n` +
+                `🧾 Налог УСН (6%): -6.22 Br\n` +
+                `📦 Упаковка: -4.00 Br\n\n` +
+                `▪️ Грязная маржа (до налога/логистики): <b>51.35 Br (49.5%)</b>\n` +
+                `🟢 <b>РЕАЛЬНАЯ ЧИСТАЯ ПРИБЫЛЬ: +11.93 Br (11.5%)</b>\n\n` +
+                `<b>По товарам за день:</b>\n` +
+                `🔴 Проводной (USB): выкуп 0, отм 1 → <b>-11.00 Br</b>\n` +
+                `🟢 Масло 50 мл (131txbty): выкуп 1, отм 0 → <b>+1.15 Br</b>\n` +
+                `🟢 Диффузор Пластик: выкуп 1, отм 0 → <b>+9.28 Br</b>\n` +
+                `🟢 Диффузор Алюминий: выкуп 1, отм 0 → <b>+12.50 Br</b>\n\n` +
+                alertBlock
+            );
+        }
+
+        function buildWeekReport() {
+            return (
+                `<b>📅 Сводка WB за 7 дней (14.12–20.12.2026)</b>\n\n` +
+                `📦 Заказы: <b>11</b> (отмены: <b>3</b>)\n` +
+                `💳 Выкупы: <b>8</b> (возвраты: <b>1</b>)\n\n` +
+                `💰 Выручка: <b>241.30 Br</b>\n` +
+                `🏦 К перечислению WB: <b>185.80 Br</b>\n` +
+                `📉 Себестоимость: -69.50 Br\n` +
+                `🚚 Логистика и возвраты: -78.40 Br\n` +
+                `🧾 Налог УСН (6%): -14.48 Br\n` +
+                `📦 Упаковка: -11.50 Br\n\n` +
+                `▪️ Грязная маржа (как в кабинете): <b>116.30 Br (48.2%)</b>\n` +
+                `🟡 <b>РЕАЛЬНАЯ ЧИСТАЯ ПРИБЫЛЬ: +11.92 Br (4.9%)</b>\n\n` +
+                `<b>Топ проблемных и прибыльных SKU:</b>\n` +
+                `🔴 Проводной (<code>2363905493</code>): выкуп 0, отм 2 → <b>-22.00 Br</b>\n` +
+                `🔴 Масло (<code>2355895214</code>): выкуп 0, отм 1 → <b>-7.20 Br</b>\n` +
+                `🟢 Масло (<code>2354532084</code>): выкуп 2, отм 0 → <b>+2.30 Br</b>\n` +
+                `🟢 Пластик (<code>2346644267</code>): выкуп 3, отм 0 → <b>+14.10 Br</b>\n` +
+                `🟢 Алюминий (<code>2346030836</code>): выкуп 3, отм 0 → <b>+24.72 Br</b>\n\n` +
+                `💡 <i>Вывод калькулятора: 2 отмены по проводному съели почти всю прибыль недели.</i>`
+            );
+        }
+
+        function buildPricesReport() {
+            const rows = products.map(p => {
+                const diff = p.price - p.min_price;
+                const icon = diff < 0 ? '🔴' : (diff < p.min_price * 0.1 ? '🟡' : '🟢');
+                const sign = diff >= 0 ? '+' : '';
+                return `${icon} <b>${p.name}</b> (<code>${p.nm_id}</code>)\n   Цена: <b>${p.price.toFixed(2)} Br</b> | Порог: ${p.min_price.toFixed(2)} Br (${sign}${diff.toFixed(2)})`;
+            });
+            return `<b>🏷 Текущие цены vs Минимальный порог (9 SKU)</b>\n\n` + rows.join('\n');
+        }
+
+        function buildPromosReport() {
+            return (
+                `<b>📅 Проверка акций на ближайшие 10 дней</b>\n\n` +
+                `🚨 <b>АВТОАКЦИЯ (старт 23 декабря — 10 января):</b>\n` +
+                `«Отмечательная распродажа: большой выбор»\n` +
+                `<i>Автоматически добавлено: 9 из 9 товаров</i>\n\n` +
+                `<b>Угрозы слива ниже минимального порога:</b>\n` +
+                `⚠️ <b>Диффузор Алюминий</b> (<code>2346030836</code>)\n` +
+                `   Плановая цена акции: <b>33.00 Br</b> | Порог: 36.00 Br (<b>-3.00 Br</b>)\n` +
+                `⚠️ <b>Диффузор Пластик</b> (<code>2346644267</code>)\n` +
+                `   Плановая цена акции: <b>28.50 Br</b> | Порог: 31.00 Br (<b>-2.50 Br</b>)\n` +
+                `⚠️ <b>Все 6 масел 50 мл</b>\n` +
+                `   Плановая цена акции: <b>9.80 Br</b> | Порог: 11.50 Br (<b>-1.70 Br</b>)\n\n` +
+                `🛡 <i>Действие: до 23.12 загрузите Excel с минимальными ценами и блокировками в кабинете WB.</i>`
+            );
+        }
+
+        // ==================== ВЫПОЛНЕНИЕ КОМАНД ====================
+        function runCommand(cmd) {
+            if (isTyping) return;
+            const labels = {
+                '/today': '📊 /today — Итог за день',
+                '/week': '📅 /week — Сводка 7 дней',
+                '/prices': '🏷 /prices — Проверка цен',
+                '/promos': '🚨 /promos — Автоакции'
+            };
+            appendMessage(labels[cmd] || cmd, true);
+            setTyping(true);
+
+            setTimeout(() => {
+                setTyping(false);
+                let reply = '';
+                if (cmd === '/today') reply = buildTodayReport();
+                else if (cmd === '/week') reply = buildWeekReport();
+                else if (cmd === '/prices') reply = buildPricesReport();
+                else if (cmd === '/promos') reply = buildPromosReport();
+                appendMessage(reply, false, cmd === '/promos');
+                playChime(cmd === '/promos');
+            }, 550);
+        }
+
+        // ==================== ИНТЕРАКТИВ ПРАВОЙ ПАНЕЛИ ====================
+        function simulatePromoDrop() {
+            // Опускаем 2 товара ниже порога
+            const alu = products.find(p => p.nm_id === 2346030836);
+            const oil = products.find(p => p.nm_id === 2354532084);
+            if (alu) alu.price = 33.00;
+            if (oil) oil.price = 9.80;
+
+            renderPanel();
+
+            // На мобильном сразу переключаем на чат, чтобы увидеть тревогу
+            if (window.innerWidth < 1024) {
+                switchMobileTab('chat');
+            }
+
+            const phone = document.getElementById('phone-frame');
+            phone.classList.remove('phone-alert');
+            void phone.offsetWidth; // перезапуск анимации
+            phone.classList.add('phone-alert');
+
+            const alertMsg =
+                `🚨 <b>ТРЕВОГА: КОНТРОЛЁР ЦЕН WB</b>\n` +
+                `<i>Обнаружен слив цены ниже минимального порога!</i>\n\n` +
+                `🔴 <b>СЛИВ В АВТОАКЦИИ:</b> Диффузор Алюминий (<code>2346030836</code>)\n` +
+                `   Цена на витрине: <b>33.00 Br</b> | Порог: 36.00 Br (<b>-3.00 Br</b>)\n` +
+                `   <i>Чистый убыток с 1 продажи: -0.40 Br</i>\n\n` +
+                `🔴 <b>СЛИВ В АВТОАКЦИИ:</b> Масло 50 мл (<code>2354532084</code>)\n` +
+                `   Цена на витрине: <b>9.80 Br</b> | Порог: 11.50 Br (<b>-1.70 Br</b>)\n` +
+                `   <i>Чистый убыток с 1 продажи: -0.95 Br</i>\n\n` +
+                `🔒 <i>Бот работает в режиме «Только чтение». Проверьте кабинет WB и поднимите цену.</i>`;
+
+            appendMessage(alertMsg, false, true);
+            playChime(true);
+        }
+
+        function resetPrices() {
+            products = INITIAL_PRODUCTS.map(p => ({ ...p }));
+            renderPanel();
+            appendMessage(`✅ <b>Цены сброшены к исходным</b> (Алюминий 45.90 Br, Пластик 38.50 Br, Проводной 32.19 Br, Масла 11.90–12.95 Br).`);
+            playChime(false);
+        }
+
+        function updateDiffuserPrice(nmId, val) {
+            const num = parseFloat(val);
+            if (isNaN(num)) return;
+            const p = products.find(x => x.nm_id === nmId);
+            if (p) {
+                p.price = Math.max(0, num);
+                renderPanel();
+            }
+        }
+
+        function checkPricesFromPanel() {
+            if (window.innerWidth < 1024) {
+                switchMobileTab('chat');
+            }
+            runCommand('/prices');
+        }
+
+        // ==================== РЕНДЕРИНГ ПРАВОЙ ПАНЕЛИ ====================
+        function renderPanel() {
+            const controls = document.getElementById('diffuser-controls');
+            const diffusers = products.filter(p => p.isDiffuser);
+
+            controls.innerHTML = diffusers.map(p => {
+                const diff = p.price - p.min_price;
+                const isDanger = diff < 0;
+                const isWarn = !isDanger && diff < p.min_price * 0.1;
+                const badgeClass = isDanger
+                    ? 'bg-rose-100 text-rose-800 border-rose-300'
+                    : isWarn
+                        ? 'bg-amber-100 text-amber-800 border-amber-300'
+                        : 'bg-emerald-100 text-emerald-800 border-emerald-300';
+                const statusText = isDanger
+                    ? `🔴 Ниже порога (${diff.toFixed(2)} Br)`
+                    : isWarn
+                        ? `🟡 У границы (+${diff.toFixed(2)} Br)`
+                        : `🟢 Безопасно (+${diff.toFixed(2)} Br)`;
+
+                return `
+                    <div class="p-3.5 rounded-xl border ${isDanger ? 'border-rose-300 bg-rose-50/40' : 'border-slate-200 bg-slate-50/60'} space-y-2">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                                <div class="text-xs font-bold text-slate-900">${p.name}</div>
+                                <div class="text-[11px] text-slate-500">Арт. WB: ${p.nm_id} • Порог: <strong>${p.min_price.toFixed(2)} Br</strong></div>
+                            </div>
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${badgeClass}">
+                                ${statusText}
+                            </span>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <input type="range" min="${p.minSlider}" max="${p.maxSlider}" step="0.5" value="${p.price}"
+                                   oninput="updateDiffuserPrice(${p.nm_id}, this.value)"
+                                   class="flex-1 accent-sky-600 cursor-pointer">
+                            <div class="flex items-center gap-1">
+                                <input type="number" step="0.5" min="1" value="${p.price.toFixed(2)}"
+                                       onchange="updateDiffuserPrice(${p.nm_id}, this.value)"
+                                       class="w-20 px-2 py-1 text-right text-xs font-bold rounded-lg border border-slate-300 bg-white focus:outline-none focus:ring-2 focus:ring-sky-500">
+                                <span class="text-xs font-semibold text-slate-500">Br</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+
+            const tbody = document.getElementById('products-table-body');
+            tbody.innerHTML = products.map(p => {
+                const diff = p.price - p.min_price;
+                const statusBadge = diff < 0
+                    ? `<span class="text-rose-700 font-bold">🔴 ${diff.toFixed(2)}</span>`
+                    : diff < p.min_price * 0.1
+                        ? `<span class="text-amber-700 font-bold">🟡 +${diff.toFixed(2)}</span>`
+                        : `<span class="text-emerald-700 font-bold">🟢 +${diff.toFixed(2)}</span>`;
+                return `
+                    <tr class="${diff < 0 ? 'bg-rose-50/60' : ''}">
+                        <td class="py-2 pr-2">
+                            <div class="font-semibold text-slate-800">${p.name}</div>
+                            <div class="text-[10px] text-slate-400">${p.nm_id} • ${p.vendor}</div>
+                        </td>
+                        <td class="py-2 px-2 text-right font-bold ${diff < 0 ? 'text-rose-700' : 'text-slate-900'}">${p.price.toFixed(2)} Br</td>
+                        <td class="py-2 px-2 text-right text-slate-600">${p.min_price.toFixed(2)} Br</td>
+                        <td class="py-2 pl-2 text-right whitespace-nowrap">${statusBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        // ==================== ИНИЦИАЛИЗАЦИЯ ====================
+        window.addEventListener('DOMContentLoaded', () => {
+            document.getElementById('phone-clock').textContent = getTimeNow();
+            renderPanel();
+            showWelcome();
+        });
+    </script>
+</body>
+</html>
